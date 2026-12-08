@@ -285,7 +285,7 @@ async function lessonFlow(course, topicIds, topics, onDone) {
         h('p', { class: 'eyebrow' }, `Lesson slide ${s + 1} of ${slides.length}`),
         h('h1', { tabindex: '-1', id: 'slide-title' }, slide.title),
         h('ul', { class: 'points' }, ...slide.points.map((p) => h('li', {}, rich(p)))),
-        slide.visual && h('div', { class: 'visual' }, renderVisual(slide.visual)),
+        ...[slide.visual, ...(slide.visuals ?? [])].filter(Boolean).map((visual) => h('div', { class: 'visual' }, renderVisual(visual))),
         slide.tip && h('aside', { class: 'tip' }, h('strong', {}, 'Memory trick: '), rich(slide.tip)),
         h(
           'nav',

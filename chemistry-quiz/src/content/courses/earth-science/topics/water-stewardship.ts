@@ -468,7 +468,8 @@ export const waterStewardship: Topic = {
           '**Non-point source:** many scattered places, carried by **runoff**, like fertilizer, road and parking-lot runoff and pet waste.',
           'Non-point pollution is **harder to control** because there is no single pipe to regulate.',
         ],
-        visual: {
+        visual: { type: 'sources' },
+        visuals: [{
           type: 'table',
           headers: ['', 'Point source', 'Non-point source'],
           rows: [
@@ -476,7 +477,7 @@ export const waterStewardship: Topic = {
             ['Examples', 'Factory pipe, sewage plant outfall, leaking tank', 'Fertilizer runoff, parking-lot runoff, eroded soil, pet waste'],
             ['Control', 'Permits and limits', 'Everyone changing habits; buffers, less fertilizer'],
           ],
-        },
+        }],
         tip: 'Point = you can point at it.',
       },
       {
@@ -502,7 +503,8 @@ export const waterStewardship: Topic = {
           'The five steps in order are **coagulation, flocculation, sedimentation, filtration, disinfection**.',
           'Chemicals are added **first** so tiny particles clump together, and **last** (chlorine) to kill germs and protect water in the pipes.',
         ],
-        visual: {
+        visual: { type: 'treatment' },
+        visuals: [{
           type: 'table',
           headers: ['Step', 'What happens'],
           rows: [
@@ -512,7 +514,7 @@ export const waterStewardship: Topic = {
             ['4. Filtration', 'Water passes through sand, gravel and charcoal.'],
             ['5. Disinfection', 'Chlorine or another disinfectant kills remaining germs.'],
           ],
-        },
+        }],
         tip: 'Clean Floors Slowly For Dad: Coagulation, Flocculation, Sedimentation, Filtration, Disinfection.',
       },
       {

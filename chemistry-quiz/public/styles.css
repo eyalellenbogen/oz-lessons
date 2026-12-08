@@ -696,7 +696,7 @@ h1[tabindex]:focus {
 
 @media (min-width: 1100px) {
   .topic-row {
-    grid-template-columns: 42px minmax(0, 1fr) 90px 140px;
+    grid-template-columns: 42px minmax(0, 1fr) 90px max-content;
     align-items: center;
     column-gap: 0.9rem;
     padding-block: 1.5rem;
@@ -1620,4 +1620,75 @@ progress {
 
 .endo .earrow {
   fill: var(--electron);
+}
+
+/* ---------- visuals: hydrosphere diagrams ---------- */
+
+.hydro {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+}
+
+.hydro-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.hy-label {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--diagram-ink);
+  paint-order: stroke;
+  stroke: #ffffffcc;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.hy-part { opacity: 0.45; transition: opacity 200ms ease; }
+.hy-part.on { opacity: 1; }
+
+.hy-zone { cursor: pointer; }
+.hy-zone:focus-visible { outline: 3px solid var(--primary); }
+.hy-blob, .hy-bar { transition: transform 500ms ease, width 400ms ease; }
+
+.hy-snow { animation: hy-fall 6s linear infinite; }
+
+@keyframes hy-fall {
+  from { transform: translateY(0); opacity: 0; }
+  10% { opacity: 1; }
+  to { transform: translateY(270px); opacity: 0.4; }
+}
+
+.hydro-info {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem 0.9rem;
+  background: var(--accent-bg);
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+
+.hy-slider {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr 6rem;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.hy-range { width: 100%; accent-color: var(--primary); }
+
+@media (max-width: 640px) {
+  .hy-slider { grid-template-columns: 5rem 1fr; }
+  .hy-slider > :last-child { grid-column: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hy-snow { animation: none; opacity: 0.6; }
+  .hy-blob, .hy-bar, .hy-part { transition: none; }
 }

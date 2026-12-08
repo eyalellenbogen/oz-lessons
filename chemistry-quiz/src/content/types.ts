@@ -21,12 +21,27 @@ export type Visual =
   | { type: 'bohr' }
   | { type: 'periodic'; mode: 'category' | 'state' }
   | { type: 'balancer'; equations: EquationDef[] }
-  | { type: 'energy' };
+  | { type: 'energy' }
+  | { type: 'watercycle' }
+  | { type: 'watertable' }
+  | { type: 'density' }
+  | { type: 'oceanzones' }
+  | { type: 'coriolis' }
+  | { type: 'eutrophication' }
+  | { type: 'phscale' }
+  | { type: 'treatment' }
+  | { type: 'aquifer' }
+  | { type: 'conveyor' }
+  | { type: 'gases' }
+  | { type: 'tempdo' }
+  | { type: 'sources' };
 
 export interface Slide {
   title: string;
   points: string[];
   visual?: Visual;
+  /** Shown after `visual`. */
+  visuals?: Visual[];
   tip?: string;
 }
 

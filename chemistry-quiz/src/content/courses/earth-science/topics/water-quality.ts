@@ -609,13 +609,7 @@ export const waterQuality: Topic = {
           '**Parking lots** and other paved surfaces heat and speed up runoff and carry oil, trash and sediment.',
           'Cutting shade trees and warm discharge from factories cause **thermal pollution**.',
         ],
-        visual: {
-          type: 'cards',
-          cards: [
-            { title: 'Raises dissolved oxygen', text: 'Cold water, fast moving water, waves, photosynthesis, fresh water.' },
-            { title: 'Lowers dissolved oxygen', text: 'Warm water, salty water, still water, decomposing algae and other waste.' },
-          ],
-        },
+        visual: { type: 'tempdo' },
         tip: 'Warm soda goes flat. Warm water holds less gas.',
       },
       {
@@ -625,16 +619,7 @@ export const waterQuality: Topic = {
           'Extra nutrients cause an **algal bloom**. The algae die. **Decomposers** use up the oxygen. Fish and other life suffocate. This chain is **eutrophication**.',
           'Thick blooms also block light from plants below.',
         ],
-        visual: {
-          type: 'cards',
-          cards: [
-            { title: '1. Excess nutrients', text: 'Fertilizer, waste and sewage runoff.' },
-            { title: '2. Algal bloom', text: 'Algae grow explosively.' },
-            { title: '3. Die-off', text: 'Algae die and sink.' },
-            { title: '4. Decomposition', text: 'Bacteria use up the dissolved oxygen.' },
-            { title: '5. Low oxygen', text: 'Fish die. A dead zone forms.' },
-          ],
-        },
+        visual: { type: 'eutrophication' },
         tip: 'Nutrients, Bloom, Die, Decompose, Dead zone.',
       },
       {
@@ -645,15 +630,7 @@ export const waterQuality: Topic = {
           '**Turbidity** is cloudiness from suspended particles. Erosion, storms, construction and algae raise it.',
           'High turbidity **blocks sunlight** (less photosynthesis), warms the water and clogs gills.',
         ],
-        visual: {
-          type: 'table',
-          headers: ['pH', 'Meaning', 'Example'],
-          rows: [
-            ['0-6.9', 'Acidic', 'Lemon juice (2)'],
-            ['7', 'Neutral', 'Pure water'],
-            ['7.1-14', 'Basic', 'Baking soda (9)'],
-          ],
-        },
+        visual: { type: 'phscale' },
         tip: 'More [[CO2]] in water, more acid, lower pH.',
       },
       {

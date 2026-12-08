@@ -531,7 +531,8 @@ export const oceanCurrents: Topic = {
           'Evaporation and sea-ice formation raise salinity. Rain, rivers and melting ice lower it.',
           'Density differences make the ocean **layered** and drive **deep currents**.',
         ],
-        visual: {
+        visual: { type: 'density' },
+        visuals: [{
           type: 'table',
           headers: ['Change', 'Effect on density'],
           rows: [
@@ -540,7 +541,7 @@ export const oceanCurrents: Topic = {
             ['Water gets saltier (evaporation, sea ice forms)', 'Denser'],
             ['Water gets fresher (rain, rivers, melting ice)', 'Less dense'],
           ],
-        },
+        }],
         tip: 'Cold and salty sinks. Warm and fresh floats.',
       },
       {
@@ -550,7 +551,8 @@ export const oceanCurrents: Topic = {
           'The **twilight zone** (200-1,000 m) is dim. The **midnight zone** (below ~1,000 m) is dark, cold and high pressure.',
           'Deep animals eat **marine snow** (falling dead plankton and waste), scavenge, hunt each other, or live near **hydrothermal vents**.',
         ],
-        visual: {
+        visual: { type: 'oceanzones' },
+        visuals: [{
           type: 'table',
           headers: ['Zone', 'Depth', 'Light', 'Life'],
           rows: [
@@ -558,7 +560,7 @@ export const oceanCurrents: Topic = {
             ['Twilight', '200-1,000 m', 'Dim, no photosynthesis', 'Many animals rise at night to feed'],
             ['Midnight', 'Below 1,000 m', 'None', 'Few, specially adapted species'],
           ],
-        },
+        }],
       },
       {
         title: 'Marine snow, vents and the carbon sink',
@@ -585,7 +587,8 @@ export const oceanCurrents: Topic = {
           '**Gyres** are giant circular current systems: **clockwise** in the north, **counterclockwise** in the south.',
           '**Upwelling** brings cold, nutrient-rich deep water up where wind pushes surface water away: western coasts, the equator and Antarctica. It feeds big fisheries.',
         ],
-        visual: {
+        visual: { type: 'coriolis' },
+        visuals: [{
           type: 'table',
           headers: ['', 'Surface currents', 'Deep currents'],
           rows: [
@@ -594,7 +597,7 @@ export const oceanCurrents: Topic = {
             ['Speed', 'Faster', 'Very slow'],
             ['Example', 'Gulf Stream', 'Global conveyor belt'],
           ],
-        },
+        }],
         tip: 'North = right, clockwise. South = left, counterclockwise.',
       },
       {
@@ -605,15 +608,8 @@ export const oceanCurrents: Topic = {
           '**Soluble** means able to dissolve. Cold water holds more gas.',
           'With depth: **oxygen decreases** (no photosynthesis, organisms use it), **carbon dioxide increases** (respiration and decomposition), **nitrogen stays about the same** (unreactive).',
         ],
-        visual: {
-          type: 'table',
-          headers: ['Dissolved gas', 'Change with depth', 'Why'],
-          rows: [
-            ['Oxygen', 'Decreases', 'Added at the surface; used up by life below'],
-            ['Carbon dioxide', 'Increases', 'Released by respiration and decomposition; no photosynthesis to remove it'],
-            ['Nitrogen', 'About the same', 'Mostly unreactive'],
-          ],
-        },
+        visual: { type: 'conveyor' },
+        visuals: [{ type: 'gases' }],
         tip: 'Down deep: [[O2]] down, [[CO2]] up, [[N2]] steady.',
       },
     ],

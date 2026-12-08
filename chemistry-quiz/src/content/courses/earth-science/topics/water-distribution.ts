@@ -613,16 +613,7 @@ export const waterDistribution: Topic = {
           '**Condensation:** vapor loses energy, slows and clumps into droplets (clouds). **Precipitation:** heavy droplets fall.',
           '**Runoff** flows over land. **Infiltration** soaks into soil and recharges groundwater.',
         ],
-        visual: {
-          type: 'cards',
-          cards: [
-            { title: 'Evaporation / transpiration', text: 'Liquid becomes vapor. Molecules gain energy.' },
-            { title: 'Condensation', text: 'Vapor becomes liquid droplets. Molecules lose energy.' },
-            { title: 'Precipitation', text: 'Rain, snow, sleet or hail falls.' },
-            { title: 'Runoff', text: 'Water flows over the surface to streams and rivers.' },
-            { title: 'Infiltration', text: 'Water soaks down to the water table.' },
-          ],
-        },
+        visual: { type: 'watercycle' },
         tip: 'Evaporation = energy IN (speeds up). Condensation = energy OUT (slows down).',
       },
       {
@@ -650,7 +641,8 @@ export const waterDistribution: Topic = {
           'The **water table** is the top of the **saturated zone**. It separates the **unsaturated zone** (air and water) above from the **saturated zone** (all water) below.',
           'An **unconfined** aquifer is open to the surface and its top is the water table. A **confined** aquifer is trapped under a layer of clay or rock and the water is under pressure.',
         ],
-        visual: {
+        visual: { type: 'aquifer' },
+        visuals: [{
           type: 'table',
           headers: ['', 'Unconfined aquifer', 'Confined aquifer'],
           rows: [
@@ -660,7 +652,7 @@ export const waterDistribution: Topic = {
             ['How we tap it', 'Well below the water table, pump water up', 'Drill through the confining layer (artesian well)'],
             ['Pollution risk', 'Higher', 'Lower'],
           ],
-        },
+        }],
         tip: 'Confined = Capped by a confining layer.',
       },
       {
@@ -669,14 +661,15 @@ export const waterDistribution: Topic = {
           '**Wetlands** form where the water table is at or near the surface. They act like **sponges**: they absorb floods, recharge groundwater and filter pollution.',
           'Water table level rises with rain, snow melt and wetlands. It falls with drought, heavy pumping and paved surfaces.',
         ],
-        visual: {
+        visual: { type: 'watertable' },
+        visuals: [{
           type: 'table',
           headers: ['', 'Pros', 'Cons'],
           rows: [
             ['High water table', 'Shallow, cheap wells. Streams and wetlands stay full. Plants get water.', 'Flooded basements. Septic failure. Soggy ground. Pollution reaches groundwater fast.'],
             ['Low water table', 'Fewer floods. Easy to build on.', 'Wells go dry or must be deeper. Streams and wetlands dry up. Salt water can enter coastal wells.'],
           ],
-        },
+        }],
         tip: 'High = too much water at the surface. Low = not enough water to reach.',
       },
     ],
