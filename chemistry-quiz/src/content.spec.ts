@@ -4,6 +4,8 @@ import { ContentService } from './content/content.service';
 import { QuizService } from './quiz/quiz.service';
 import { Course } from './content/types';
 import { api } from '../public/js/api';
+import { buildPath, parseRoute } from '../public/js/router';
+import { firstUnanswered, getSession, putSession } from '../public/js/sessions';
 import { PROGRESS_V1_KEY, PROGRESS_V2_KEY, courseTopics, loadProgress, recordResults } from '../public/js/progress';
 
 const equations = new EquationsService();
@@ -327,5 +329,61 @@ describe('every course', () => {
         expect(quiz.check({ courseId: id, questionId: question.id, answer })).toMatchObject({ correct: true });
       }
     }
+  });
+});
+
+describe('routing', () => {
+  const routes = [
+    { name: 'courses' },
+    { name: 'course', courseId: 'earth-science' },
+    { name: 'learn', courseId: 'chemistry', topicId: 'atoms', slide: 3, topics: ['atoms'] },
+    { name: 'learn', courseId: 'chemistry', topicId: 'atoms', slide: 1, topics: ['matter', 'atoms', 'periodic'] },
+    { name: 'quiz', courseId: 'chemistry', sessionId: 'abc-123', position: 12 },
+    { name: 'results', courseId: 'chemistry', sessionId: 'abc-123' },
+  ];
+
+  it('round-trips every route through its URL', () => {
+    for (const route of routes) {
+      const [path, search = ''] = buildPath(route).split('?');
+      expect(parseRoute(path, search ? `?${search}` : '')).toEqual(route);
+    }
+  });
+
+  it('treats malformed or unknown paths as not found', () => {
+    for (const path of ['/nope', '/courses', '/courses/a b', '/courses/x/learn', '/courses/x/learn/t/0', '/courses/x/learn/t/abc', '/courses/x/quiz/s/0', '/courses/x/quiz/s/results/extra', '/courses/%E0%A4%A']) {
+      expect(parseRoute(path)).toEqual({ name: 'notfound' });
+    }
+  });
+
+  it('ignores a lesson flow that does not contain the current topic, and tolerates trailing slashes and index.html', () => {
+    expect(parseRoute('/courses/c/learn/atoms/2', '?topics=matter,periodic')).toMatchObject({ topics: ['atoms'] });
+    expect(parseRoute('/courses/c/learn/atoms/2/', '?topics=atoms,bad!')).toMatchObject({ topics: ['atoms'] });
+    expect(parseRoute('/index.html')).toEqual({ name: 'courses' });
+  });
+});
+
+describe('quiz sessions', () => {
+  const memoryStorage = () => {
+    const data: Record<string, string> = {};
+    return { data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) };
+  };
+  const make = (id: string) => ({ id, questions: [{}, {}, {}], answers: [] as unknown[] });
+
+  it('restores a saved session after a reload and finds the first unanswered question', () => {
+    const storage = memoryStorage();
+    const session = make('keep');
+    session.answers[0] = { answer: 1 };
+    putSession(storage, session);
+    const reloaded = JSON.parse(storage.data['matterquest.sessions.v1']).keep;
+    expect(reloaded.answers[0]).toEqual({ answer: 1 });
+    expect(firstUnanswered(reloaded)).toBe(1);
+    expect(firstUnanswered({ questions: [{}], answers: [{ answer: 0 }] })).toBe(-1);
+    expect(getSession(storage, 'missing')).toBeNull();
+  });
+
+  it('keeps only the most recent sessions', () => {
+    const storage = memoryStorage();
+    for (let i = 0; i < 9; i++) putSession(storage, { ...make(`s${i}`), updatedAt: i });
+    expect(Object.keys(JSON.parse(storage.data['matterquest.sessions.v1']))).toHaveLength(6);
   });
 });

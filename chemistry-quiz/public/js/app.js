@@ -3,6 +3,8 @@ import { formula, h, rich } from './dom.js';
 import { renderVisual } from './visuals.js';
 import { courseIcon, courseImage, topicIcon } from './presentation.js';
 import { courseTopics, loadProgress, recordResults } from './progress.js';
+import { buildPath, parseRoute } from './router.js';
+import { firstUnanswered, getSession, newSessionId, putSession } from './sessions.js';
 import { createElement, GraduationCap, FlaskConical, ArrowUpRight, ArrowLeft, BookOpen, Shuffle, ArrowRight, Trophy, Sun, Moon } from 'lucide';
 
 const app = document.getElementById('app');
@@ -72,6 +74,57 @@ function show(...nodes) {
 
 function setCrumb(text) {
   crumb.textContent = text;
+  document.title = text ? `${text} | Study Quest` : 'Study Quest: Study Buddy';
+}
+
+// ---------- routing ----------
+
+function go(route, replace = false) {
+  history[replace ? 'replaceState' : 'pushState'](null, '', buildPath(route));
+  render();
+}
+
+function render() {
+  const route = parseRoute(location.pathname, location.search);
+  switch (route.name) {
+    case 'courses':
+      return showCourses();
+    case 'course':
+      return showCourse(route.courseId);
+    case 'learn':
+      return showLesson(route);
+    case 'quiz':
+      return showQuiz(route);
+    case 'results':
+      return showResults(route);
+    default:
+      return showNotFound();
+  }
+}
+
+let coursesRequest;
+function getCourses() {
+  coursesRequest ??= api.courses().catch((error) => {
+    coursesRequest = undefined;
+    throw error;
+  });
+  return coursesRequest;
+}
+const findCourse = async (id) => (await getCourses()).find((course) => course.id === id);
+
+function showNotFound(message = 'That page does not exist.') {
+  ++navigation;
+  setCrumb('Not found');
+  setTagline();
+  show(
+    h(
+      'section',
+      { class: 'panel' },
+      h('h1', {}, 'Page not found'),
+      h('p', {}, message),
+      h('button', { type: 'button', class: 'btn primary', onClick: () => go({ name: 'courses' }) }, 'Back to start'),
+    ),
+  );
 }
 
 function setTagline(text) {
@@ -92,7 +145,7 @@ function showError(message) {
       { class: 'panel' },
       h('h1', {}, 'Something went wrong'),
       h('p', {}, message),
-      h('button', { type: 'button', class: 'btn primary', onClick: showCourses }, 'Back to start'),
+      h('button', { type: 'button', class: 'btn primary', onClick: () => go({ name: 'courses' }) }, 'Back to start'),
     ),
   );
 }
@@ -108,7 +161,7 @@ async function showCourses() {
   let courses;
   let topicsByCourse;
   try {
-    courses = await api.courses();
+    courses = await getCourses();
     topicsByCourse = await Promise.all(courses.map((course) => api.topics(course.id)));
   } catch {
     if (mine === navigation) showError('Could not load the courses. Please reload the page.');
@@ -133,7 +186,7 @@ async function showCourses() {
       : h('div', { class: 'course-grid' }, ...courses.map((course, i) => {
         const saved = courseTopics(progress, course.id);
         const mastered = topicsByCourse[i].filter((topic) => (saved[topic.id]?.best ?? 0) >= 80).length;
-        return h('button', { type: 'button', class: 'course-card', onClick: () => showCourse(course) },
+        return h('button', { type: 'button', class: 'course-card', onClick: () => go({ name: 'course', courseId: course.id }) },
           h('span', { class: 'course-symbol' }, icon(courseIcon(course.id))),
           h('span', { class: 'eyebrow' }, course.eyebrow),
           h('h2', {}, course.title),
@@ -147,20 +200,24 @@ async function showCourses() {
 
 // ---------- course dashboard ----------
 
-async function showCourse(course) {
+async function showCourse(courseId) {
   const mine = ++navigation;
   setCrumb('');
-  setTagline(course.tagline);
+  setTagline();
   show(h('p', { class: 'muted center' }, 'Loading...'));
 
+  let course;
   let topics;
   try {
-    topics = await api.topics(course.id);
+    course = await findCourse(courseId);
+    topics = course && (await api.topics(course.id));
   } catch {
     if (mine === navigation) showError('Could not load the topics. Please reload the page.');
     return;
   }
   if (mine !== navigation) return;
+  if (!course) return showNotFound('That course does not exist.');
+  setTagline(course.tagline);
 
   const progress = courseTopics(loadProgress(storage), course.id);
   let count = store.read(COUNT_KEY, 10);
@@ -178,7 +235,7 @@ async function showCourse(course) {
   );
 
   const allIds = topics.map((t) => t.id);
-  const learnThenQuiz = (ids) => lessonFlow(course, ids, topics, () => startQuiz(course, ids, topics, count));
+  const learnThenQuiz = (ids) => go({ name: 'learn', courseId: course.id, topicId: ids[0], slide: 1, topics: ids });
   const quizOnly = (ids) => startQuiz(course, ids, topics, count);
   const scores = topics.map((topic) => progress[topic.id]?.best).filter((score) => score != null);
   const mastered = scores.filter((score) => score >= 80).length;
@@ -191,7 +248,7 @@ async function showCourse(course) {
       'section',
       { class: 'dashboard-heading' },
       h('div', {},
-        h('button', { type: 'button', class: 'back-link', onClick: showCourses }, icon(ArrowLeft), 'All courses'),
+        h('button', { type: 'button', class: 'back-link', onClick: () => go({ name: 'courses' }) }, icon(ArrowLeft), 'All courses'),
         h('p', { class: 'eyebrow' }, course.eyebrow),
         h('h1', {}, course.heading),
         h('p', { class: 'dashboard-subtitle' }, course.subtitle),
@@ -252,88 +309,125 @@ async function showCourse(course) {
 
 // ---------- lessons ----------
 
-async function lessonFlow(course, topicIds, topics, onDone) {
+const lessonCache = new Map();
+function getLesson(courseId, topicId) {
+  const key = `${courseId}/${topicId}`;
+  if (!lessonCache.has(key)) {
+    lessonCache.set(
+      key,
+      api.lesson(courseId, topicId).catch((error) => {
+        lessonCache.delete(key);
+        throw error;
+      }),
+    );
+  }
+  return lessonCache.get(key);
+}
+
+async function showLesson(route) {
   const mine = ++navigation;
   show(h('p', { class: 'muted center' }, 'Loading lesson...'));
 
-  let lessons;
+  let course;
+  let topics;
+  let lesson;
   try {
-    lessons = await Promise.all(topicIds.map((id) => api.lesson(course.id, id)));
+    course = await findCourse(route.courseId);
+    topics = course && (await api.topics(course.id));
+    lesson = topics && (await getLesson(course.id, route.topicId));
   } catch {
-    if (mine === navigation) showError('Could not load the lesson.');
-    return;
+    lesson = undefined;
   }
   if (mine !== navigation) return;
+  const flow = route.topics;
+  if (!lesson || !flow.every((id) => topics.some((t) => t.id === id))) return showNotFound('That lesson does not exist.');
+  if (route.slide > lesson.slides.length) return go({ ...route, slide: lesson.slides.length }, true);
 
-  let t = 0;
-  let s = 0;
+  const topic = topics.find((x) => x.id === route.topicId);
+  const slides = lesson.slides;
+  const s = route.slide - 1;
+  const slide = slides[s];
+  const position = flow.indexOf(route.topicId);
+  const lastSlide = s === slides.length - 1;
+  const lastTopic = position === flow.length - 1;
+  const nextLabel = !lastSlide ? 'Next' : lastTopic ? 'Start the quiz' : 'Next topic';
+  const to = (topicId, slideNumber) => go({ name: 'learn', courseId: course.id, topicId, slide: slideNumber, topics: flow });
+  const startNow = () => startQuiz(course, flow, topics, store.read(COUNT_KEY, 10));
 
-  function draw() {
-    const topic = topics.find((x) => x.id === topicIds[t]);
-    const slides = lessons[t].slides;
-    const slide = slides[s];
-    const lastSlide = s === slides.length - 1;
-    const lastTopic = t === topicIds.length - 1;
-    const nextLabel = !lastSlide ? 'Next' : lastTopic ? 'Start the quiz' : 'Next topic';
-
-    setCrumb(`${topic.code} ${topic.title}`);
-    show(
+  setCrumb(`${topic.code} ${topic.title}`);
+  setTagline(course.tagline);
+  show(
+    h(
+      'section',
+      { class: 'lesson' },
+      h('div', { class: 'dots', 'aria-hidden': 'true' }, ...slides.map((_, i) => h('span', { class: `dotp${i === s ? ' on' : i < s ? ' done' : ''}` }))),
+      h('p', { class: 'eyebrow' }, `Lesson slide ${s + 1} of ${slides.length}`),
+      h('h1', { tabindex: '-1', id: 'slide-title' }, slide.title),
+      h('ul', { class: 'points' }, ...slide.points.map((p) => h('li', {}, rich(p)))),
+      ...[slide.visual, ...(slide.visuals ?? [])].filter(Boolean).map((visual) => h('div', { class: 'visual' }, renderVisual(visual))),
+      slide.tip && h('aside', { class: 'tip' }, h('strong', {}, 'Memory trick: '), rich(slide.tip)),
       h(
-        'section',
-        { class: 'lesson' },
-        h('div', { class: 'dots', 'aria-hidden': 'true' }, ...slides.map((_, i) => h('span', { class: `dotp${i === s ? ' on' : i < s ? ' done' : ''}` }))),
-        h('p', { class: 'eyebrow' }, `Lesson slide ${s + 1} of ${slides.length}`),
-        h('h1', { tabindex: '-1', id: 'slide-title' }, slide.title),
-        h('ul', { class: 'points' }, ...slide.points.map((p) => h('li', {}, rich(p)))),
-        ...[slide.visual, ...(slide.visuals ?? [])].filter(Boolean).map((visual) => h('div', { class: 'visual' }, renderVisual(visual))),
-        slide.tip && h('aside', { class: 'tip' }, h('strong', {}, 'Memory trick: '), rich(slide.tip)),
+        'nav',
+        { class: 'nav' },
         h(
-          'nav',
-          { class: 'nav' },
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn',
-              disabled: t === 0 && s === 0,
-              onClick: () => {
-                if (s > 0) s--;
-                else {
-                  t--;
-                  s = lessons[t].slides.length - 1;
-                }
-                draw();
-              },
+          'button',
+          {
+            type: 'button',
+            class: 'btn',
+            disabled: position === 0 && s === 0,
+            onClick: async () => {
+              if (s > 0) return to(route.topicId, route.slide - 1);
+              try {
+                const previous = await getLesson(course.id, flow[position - 1]);
+                to(flow[position - 1], previous.slides.length);
+              } catch {
+                showError('Could not load the lesson.');
+              }
             },
-            'Back',
-          ),
-          h('button', { type: 'button', class: 'btn ghost', onClick: onDone }, 'Skip to quiz'),
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'btn primary',
-              onClick: () => {
-                if (!lastSlide) s++;
-                else if (!lastTopic) {
-                  t++;
-                  s = 0;
-                } else return onDone();
-                draw();
-              },
+          },
+          'Back',
+        ),
+        h('button', { type: 'button', class: 'btn ghost', onClick: startNow }, 'Skip to quiz'),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'btn primary',
+            onClick: () => {
+              if (!lastSlide) to(route.topicId, route.slide + 1);
+              else if (!lastTopic) to(flow[position + 1], 1);
+              else startNow();
             },
-            nextLabel,
-          ),
+          },
+          nextLabel,
         ),
       ),
-    );
-    document.getElementById('slide-title')?.focus({ preventScroll: true });
-  }
-
-  draw();
+    ),
+  );
+  document.getElementById('slide-title')?.focus({ preventScroll: true });
 }
 
 // ---------- quiz ----------
+
+function createSession(course, { topicIds, count, questions, saveProgress: shouldSave, label }) {
+  const session = {
+    id: newSessionId(),
+    courseId: course.id,
+    topicIds,
+    count,
+    label,
+    saveProgress: shouldSave,
+    saved: false,
+    questions,
+    // Fixed once so a refresh shows the options in the same order.
+    orders: questions.map((q) => (q.type === 'choice' && q.shuffleOptions ? shuffle(q.options.map((_, i) => i)) : null)),
+    answers: [],
+  };
+  putSession(storage, session);
+  return session;
+}
+
+const openSession = (session) => go({ name: 'quiz', courseId: session.courseId, sessionId: session.id, position: 1 });
 
 async function startQuiz(course, topicIds, topics, count) {
   const mine = ++navigation;
@@ -348,11 +442,11 @@ async function startQuiz(course, topicIds, topics, count) {
   }
   if (mine !== navigation) return;
 
-  runQuiz(questions, { course, topicIds, topics, count, saveProgress: true });
+  openSession(createSession(course, { topicIds, count, questions, saveProgress: true }));
 }
 
 /** Returns a controller for the answer inputs of one question. */
-function buildInput(q) {
+function buildInput(q, order) {
   const listeners = [];
   const changed = () => listeners.forEach((fn) => fn());
 
@@ -378,6 +472,11 @@ function buildInput(q) {
     return {
       el: h('div', { class: 'equation-input' }, ...parts),
       onChange: (fn) => listeners.push(fn),
+      set(values) {
+        inputs.forEach((input, k) => {
+          input.value = values[k];
+        });
+      },
       value() {
         const values = inputs.map((i) => Number.parseInt(i.value, 10));
         return values.every((v) => Number.isInteger(v) && v >= 1 && v <= 99) ? values : null;
@@ -392,8 +491,8 @@ function buildInput(q) {
   }
 
   const multi = q.type === 'multi';
-  const order = q.options.map((text, index) => ({ text, index }));
-  const entries = (multi ? order : q.shuffleOptions ? shuffle(order) : order).map((o) => ({
+  const plain = q.options.map((text, index) => ({ text, index }));
+  const entries = (multi || !order ? plain : order.map((i) => plain[i])).map((o) => ({
     ...o,
     input: h('input', { type: multi ? 'checkbox' : 'radio', name: 'answer', value: o.index, onChange: changed }),
   }));
@@ -402,6 +501,12 @@ function buildInput(q) {
   return {
     el: h('fieldset', { class: 'options' }, h('legend', { class: 'sr-only' }, multi ? 'Select all that apply' : 'Choose one'), ...labels),
     onChange: (fn) => listeners.push(fn),
+    set(answer) {
+      const chosen = new Set([].concat(answer));
+      entries.forEach((o) => {
+        o.input.checked = chosen.has(o.index);
+      });
+    },
     value() {
       const picked = entries.filter((o) => o.input.checked).map((o) => o.index);
       if (!picked.length) return null;
@@ -451,152 +556,204 @@ function feedback(q, response) {
   );
 }
 
-function runQuiz(questions, ctx) {
+async function loadSession(route, mine) {
+  const session = getSession(storage, route.sessionId);
+  if (!session || session.courseId !== route.courseId) {
+    showNotFound('That quiz was not found on this device. Quizzes are only saved in the browser where you took them.');
+    return null;
+  }
+  let course;
+  let topics;
+  try {
+    course = await findCourse(route.courseId);
+    topics = course && (await api.topics(course.id));
+  } catch {
+    if (mine === navigation) showError('Could not load the quiz.');
+    return null;
+  }
+  if (mine !== navigation) return null;
+  if (!course) {
+    showNotFound('That course does not exist.');
+    return null;
+  }
+  return { session, course, topics };
+}
+
+async function showQuiz(route) {
   const mine = ++navigation;
-  const results = [];
-  let index = 0;
+  const loaded = await loadSession(route, mine);
+  if (!loaded) return;
+  const { session, course, topics } = loaded;
+  const total = session.questions.length;
+  const next = firstUnanswered(session);
+  const limit = next === -1 ? total : next + 1;
+  if (route.position > limit) {
+    go(route.position > total && next === -1 ? { name: 'results', courseId: course.id, sessionId: session.id } : { ...route, position: limit }, true);
+    return;
+  }
+  drawQuestion(session, course, route.position - 1, mine);
+}
 
-  function draw() {
-    if (mine !== navigation) return;
-    const q = questions[index];
-    const input = buildInput(q);
-    const slot = h('div', { class: 'feedback-slot' });
+function drawQuestion(session, course, index, mine) {
+  const { questions } = session;
+  const q = questions[index];
+  const saved = session.answers[index];
+  const input = buildInput(q, session.orders[index]);
+  const slot = h('div', { class: 'feedback-slot' });
 
-    const checkBtn = h('button', { type: 'button', class: 'btn primary', disabled: true }, 'Check');
-    const nextBtn = h('button', { type: 'button', class: 'btn primary', hidden: true }, index === questions.length - 1 ? 'See results' : 'Next question');
-    input.onChange(() => {
-      checkBtn.disabled = input.value() === null;
-    });
+  const checkBtn = h('button', { type: 'button', class: 'btn primary', disabled: true }, 'Check');
+  const nextBtn = h('button', { type: 'button', class: 'btn primary', hidden: true }, index === questions.length - 1 ? 'See results' : 'Next question');
+  input.onChange(() => {
+    checkBtn.disabled = input.value() === null;
+  });
 
-    checkBtn.addEventListener('click', async () => {
-      const answer = input.value();
-      if (answer === null) return;
-      checkBtn.disabled = true;
-      try {
-        const response = await api.check(ctx.course.id, q.id, answer);
-        if (mine !== navigation) return;
-        results.push({ q, response });
-        input.reveal(response);
-        slot.replaceChildren(feedback(q, response));
-        checkBtn.hidden = true;
-        nextBtn.hidden = false;
-        nextBtn.focus();
-        updateScore();
-      } catch {
-        checkBtn.disabled = false;
-        slot.replaceChildren(h('div', { class: 'feedback bad' }, 'Could not check that answer. Try again.'));
-      }
-    });
-    nextBtn.addEventListener('click', () => {
-      index++;
-      if (index < questions.length) draw();
-      else finish();
-    });
-
-    const scoreEl = h('span', { class: 'score' });
-    const updateScore = () => {
-      scoreEl.textContent = `${results.filter((r) => r.response.correct).length} correct`;
-    };
-    updateScore();
-
-    setCrumb(ctx.label ?? 'Quiz');
-    show(
-      h(
-        'section',
-        { class: 'quiz' },
-        h(
-          'div',
-          { class: 'qhead' },
-          h('span', {}, `Question ${index + 1} of ${questions.length}`),
-          scoreEl,
-        ),
-        h('progress', { max: questions.length, value: index, 'aria-label': 'Quiz progress' }),
-        h('h1', { class: 'prompt', tabindex: '-1', id: 'prompt' }, rich(q.prompt)),
-        q.visual && h('div', { class: 'visual' }, renderVisual(q.visual)),
-        q.type === 'multi' && h('p', { class: 'hint' }, 'Select all that apply.'),
-        input.el,
-        slot,
-        h('div', { class: 'nav' }, checkBtn, nextBtn),
-      ),
+  checkBtn.addEventListener('click', async () => {
+    const answer = input.value();
+    if (answer === null) return;
+    checkBtn.disabled = true;
+    try {
+      const response = await api.check(course.id, q.id, answer);
+      if (mine !== navigation) return;
+      session.answers[index] = { answer, response };
+      putSession(storage, session);
+      input.reveal(response);
+      slot.replaceChildren(feedback(q, response));
+      checkBtn.hidden = true;
+      nextBtn.hidden = false;
+      nextBtn.focus();
+      updateScore();
+    } catch {
+      checkBtn.disabled = false;
+      slot.replaceChildren(h('div', { class: 'feedback bad' }, 'Could not check that answer. Try again.'));
+    }
+  });
+  nextBtn.addEventListener('click', () => {
+    go(
+      index + 1 < questions.length
+        ? { name: 'quiz', courseId: course.id, sessionId: session.id, position: index + 2 }
+        : { name: 'results', courseId: course.id, sessionId: session.id },
+      true,
     );
-    document.getElementById('prompt')?.focus({ preventScroll: true });
+  });
+
+  const scoreEl = h('span', { class: 'score' });
+  const updateScore = () => {
+    scoreEl.textContent = `${session.answers.filter((a) => a?.response.correct).length} correct`;
+  };
+  updateScore();
+
+  setCrumb(session.label ?? 'Quiz');
+  setTagline(course.tagline);
+  show(
+    h(
+      'section',
+      { class: 'quiz' },
+      h('div', { class: 'qhead' }, h('span', {}, `Question ${index + 1} of ${questions.length}`), scoreEl),
+      h('progress', { max: questions.length, value: index, 'aria-label': 'Quiz progress' }),
+      h('h1', { class: 'prompt', tabindex: '-1', id: 'prompt' }, rich(q.prompt)),
+      q.visual && h('div', { class: 'visual' }, renderVisual(q.visual)),
+      q.type === 'multi' && h('p', { class: 'hint' }, 'Select all that apply.'),
+      input.el,
+      slot,
+      h('div', { class: 'nav' }, checkBtn, nextBtn),
+    ),
+  );
+  if (saved) {
+    input.set(saved.answer);
+    input.reveal(saved.response);
+    slot.replaceChildren(feedback(q, saved.response));
+    checkBtn.hidden = true;
+    nextBtn.hidden = false;
+  }
+  document.getElementById('prompt')?.focus({ preventScroll: true });
+}
+
+async function showResults(route) {
+  const mine = ++navigation;
+  const loaded = await loadSession(route, mine);
+  if (!loaded) return;
+  const { session, course, topics } = loaded;
+  const next = firstUnanswered(session);
+  if (next !== -1) return go({ name: 'quiz', courseId: course.id, sessionId: session.id, position: next + 1 }, true);
+
+  const results = session.questions.map((q, i) => ({ q, response: session.answers[i].response }));
+  const correct = results.filter((r) => r.response.correct).length;
+  const pct = Math.round((correct / results.length) * 100);
+  const missed = results.filter((r) => !r.response.correct);
+
+  // Saved once per session, so refreshing the results page never counts twice.
+  if (session.saveProgress && !session.saved) {
+    saveProgress(course.id, results);
+    session.saved = true;
+    putSession(storage, session);
   }
 
-  function finish() {
-    if (mine !== navigation) return;
-    const correct = results.filter((r) => r.response.correct).length;
-    const pct = Math.round((correct / results.length) * 100);
-    const missed = results.filter((r) => !r.response.correct);
+  const verdict =
+    pct >= 90 ? 'Outstanding!' : pct >= 70 ? 'Nice work!' : pct >= 50 ? 'Getting there.' : 'Keep practicing, you will get it.';
 
-    if (ctx.saveProgress) saveProgress(ctx.course.id, results);
+  const byTopic = new Map();
+  for (const r of results) {
+    const row = byTopic.get(r.q.topic) ?? { right: 0, total: 0 };
+    row.total++;
+    if (r.response.correct) row.right++;
+    byTopic.set(r.q.topic, row);
+  }
+  const title = (id) => topics.find((t) => t.id === id)?.title ?? id;
 
-    const verdict =
-      pct >= 90 ? 'Outstanding!' : pct >= 70 ? 'Nice work!' : pct >= 50 ? 'Getting there.' : 'Keep practicing, you will get it.';
-
-    const byTopic = new Map();
-    for (const r of results) {
-      const row = byTopic.get(r.q.topic) ?? { right: 0, total: 0 };
-      row.total++;
-      if (r.response.correct) row.right++;
-      byTopic.set(r.q.topic, row);
-    }
-    const title = (id) => ctx.topics.find((t) => t.id === id)?.title ?? id;
-
-    setCrumb('Results');
-    show(
-      h(
-        'section',
-        { class: 'results' },
-        h('p', { class: 'eyebrow' }, 'Quiz complete'),
-        h('h1', {}, verdict),
-        h('div', { class: 'bigscore' }, h('strong', {}, `${correct} / ${results.length}`), h('span', {}, `${pct}%`)),
-        byTopic.size > 1 &&
-          h(
-            'ul',
-            { class: 'bytopic' },
-            ...[...byTopic].map(([id, row]) => h('li', {}, h('span', {}, title(id)), h('strong', {}, `${row.right} / ${row.total}`))),
-          ),
+  setCrumb('Results');
+  setTagline(course.tagline);
+  show(
+    h(
+      'section',
+      { class: 'results' },
+      h('p', { class: 'eyebrow' }, 'Quiz complete'),
+      h('h1', {}, verdict),
+      h('div', { class: 'bigscore' }, h('strong', {}, `${correct} / ${results.length}`), h('span', {}, `${pct}%`)),
+      byTopic.size > 1 &&
         h(
-          'div',
-          { class: 'nav' },
-          missed.length > 0 &&
-            h(
-              'button',
-              {
-                type: 'button',
-                class: 'btn primary',
-                onClick: () => runQuiz(shuffle(missed.map((r) => r.q)), { ...ctx, saveProgress: false, label: 'Retry missed' }),
-              },
-              `Retry the ${missed.length} I missed`,
-            ),
-          h('button', { type: 'button', class: missed.length ? 'btn' : 'btn primary', onClick: () => startQuiz(ctx.course, ctx.topicIds, ctx.topics, ctx.count) }, 'New quiz'),
-          h(
-            'button',
-            { type: 'button', class: 'btn', onClick: () => lessonFlow(ctx.course, ctx.topicIds, ctx.topics, () => startQuiz(ctx.course, ctx.topicIds, ctx.topics, ctx.count)) },
-            'Review the lesson',
-          ),
-          h('button', { type: 'button', class: 'btn ghost', onClick: () => showCourse(ctx.course) }, 'Course home'),
+          'ul',
+          { class: 'bytopic' },
+          ...[...byTopic].map(([id, row]) => h('li', {}, h('span', {}, title(id)), h('strong', {}, `${row.right} / ${row.total}`))),
         ),
+      h(
+        'div',
+        { class: 'nav' },
         missed.length > 0 &&
           h(
-            'div',
-            { class: 'review' },
-            h('h2', {}, 'Review what you missed'),
-            ...missed.map(({ q, response }) =>
-              h(
-                'article',
-                { class: 'review-item' },
-                h('p', { class: 'rprompt' }, rich(q.prompt)),
-                h('p', {}, h('strong', {}, 'Answer: '), rich(correctAnswerText(q, response.correctAnswer))),
-                h('p', { class: 'muted' }, rich(response.explanation)),
-              ),
+            'button',
+            {
+              type: 'button',
+              class: 'btn primary',
+              onClick: () =>
+                openSession(createSession(course, { topicIds: session.topicIds, count: session.count, questions: shuffle(missed.map((r) => r.q)), saveProgress: false, label: 'Retry missed' })),
+            },
+            `Retry the ${missed.length} I missed`,
+          ),
+        h('button', { type: 'button', class: missed.length ? 'btn' : 'btn primary', onClick: () => startQuiz(course, session.topicIds, topics, session.count) }, 'New quiz'),
+        h(
+          'button',
+          { type: 'button', class: 'btn', onClick: () => go({ name: 'learn', courseId: course.id, topicId: session.topicIds[0], slide: 1, topics: session.topicIds }) },
+          'Review the lesson',
+        ),
+        h('button', { type: 'button', class: 'btn ghost', onClick: () => go({ name: 'course', courseId: course.id }) }, 'Course home'),
+      ),
+      missed.length > 0 &&
+        h(
+          'div',
+          { class: 'review' },
+          h('h2', {}, 'Review what you missed'),
+          ...missed.map(({ q, response }) =>
+            h(
+              'article',
+              { class: 'review-item' },
+              h('p', { class: 'rprompt' }, rich(q.prompt)),
+              h('p', {}, h('strong', {}, 'Answer: '), rich(correctAnswerText(q, response.correctAnswer))),
+              h('p', { class: 'muted' }, rich(response.explanation)),
             ),
           ),
-      ),
-    );
-  }
-
-  draw();
+        ),
+    ),
+  );
 }
 
 function saveProgress(courseId, results) {
@@ -610,5 +767,6 @@ function saveProgress(courseId, results) {
 }
 
 document.getElementById('home-btn').replaceChildren(icon(GraduationCap), h('span', {}, 'Study Quest'));
-document.getElementById('home-btn').addEventListener('click', showCourses);
-showCourses();
+document.getElementById('home-btn').addEventListener('click', () => go({ name: 'courses' }));
+window.addEventListener('popstate', render);
+render();

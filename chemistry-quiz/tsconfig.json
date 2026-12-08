@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "strict": true
   },
-  "include": ["src/**/*.ts", "public/js/api.js", "public/js/dom.js", "public/js/progress.js"]
+  "include": ["src/**/*.ts", "public/js/api.js", "public/js/dom.js", "public/js/progress.js", "public/js/router.js", "public/js/sessions.js"]
 }
