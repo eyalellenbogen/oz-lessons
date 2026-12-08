@@ -593,16 +593,7 @@ export const waterDistribution: Topic = {
           'Most fresh water is **frozen** in glaciers and ice caps. Most of the rest is **groundwater**.',
           'Lakes, rivers and the atmosphere hold a tiny share. **Less than 1%** of all water is easy for people to use.',
         ],
-        visual: {
-          type: 'table',
-          headers: ['Source', 'Share', 'Type'],
-          rows: [
-            ['Oceans', '~97% of all water', 'Salt'],
-            ['Glaciers and ice caps', '~2% of all water (about two-thirds of fresh water)', 'Fresh, frozen'],
-            ['Groundwater', '~1% of all water (most of the liquid fresh water)', 'Fresh (some salty)'],
-            ['Lakes, rivers, soil, air', 'Much less than 1%', 'Fresh'],
-          ],
-        },
+        visual: { type: 'watershare' },
         tip: '97 salt, 3 fresh. Of the fresh, most is ice, then groundwater.',
       },
       {
@@ -624,14 +615,7 @@ export const waterDistribution: Topic = {
           'An **estuary** is where a river meets the ocean. The mix of fresh and salt water is **brackish**.',
           'Estuaries are **nurseries** for young animals, filter pollution, and buffer storms. People use them for seafood, ports and recreation.',
         ],
-        visual: {
-          type: 'cards',
-          cards: [
-            { title: 'Watershed', text: 'Any size. All land that drains to the same creek or river.' },
-            { title: 'River basin', text: 'Large. A major river plus all of its tributaries and watersheds.' },
-            { title: 'Estuary', text: 'River meets ocean. Brackish, calm and full of life. NC has the Albemarle-Pamlico system.' },
-          ],
-        },
+        visual: { type: 'watershed' },
         tip: 'Basin = big. Watershed = any size. Basins contain watersheds.',
       },
       {

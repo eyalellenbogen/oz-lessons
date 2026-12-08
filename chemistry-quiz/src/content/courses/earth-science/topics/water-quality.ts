@@ -587,18 +587,7 @@ export const waterQuality: Topic = {
           '**Bio-indicators** (living things, especially macroinvertebrates) add a biological clue.',
           '**Potable** means safe to drink. Water has to be tested and treated, because clear water is not always safe.',
         ],
-        visual: {
-          type: 'table',
-          headers: ['Test', 'What it tells you', 'Healthy sign'],
-          rows: [
-            ['Temperature', 'Heat; affects oxygen and life', 'Cool'],
-            ['Dissolved oxygen', 'Oxygen available for aquatic life', 'High (about 5+ mg/L for most fish)'],
-            ['pH', 'Acidic or basic', 'About 6.5-8.5'],
-            ['Nitrates', 'Nutrient pollution', 'Low'],
-            ['Phosphates', 'Nutrient pollution', 'Low'],
-            ['Turbidity', 'Cloudiness', 'Low (clear)'],
-          ],
-        },
+        visual: { type: 'sixtests' },
         tip: 'T-DO-pH-N-P-T: Temperature, Dissolved Oxygen, pH, Nitrates, Phosphates, Turbidity.',
       },
       {
@@ -631,6 +620,7 @@ export const waterQuality: Topic = {
           'High turbidity **blocks sunlight** (less photosynthesis), warms the water and clogs gills.',
         ],
         visual: { type: 'phscale' },
+        visuals: [{ type: 'turbidity' }],
         tip: 'More [[CO2]] in water, more acid, lower pH.',
       },
       {
@@ -640,7 +630,8 @@ export const waterQuality: Topic = {
           '**Sensitive**: mayfly, stonefly, caddisfly (clean, high-oxygen water). **Tolerant**: midge larvae, aquatic worms, leeches (can live in polluted water).',
           'Healthy streams have **high diversity** and sensitive species. Combine all six tests plus bio-indicators before drawing a conclusion.',
         ],
-        visual: {
+        visual: { type: 'bugs' },
+        visuals: [{
           type: 'table',
           headers: ['Evidence', 'Points to a healthy stream', 'Points to a polluted stream'],
           rows: [
@@ -650,7 +641,7 @@ export const waterQuality: Topic = {
             ['Temperature', 'Cool', 'Warm'],
             ['Macroinvertebrates', 'Many kinds, including sensitive ones', 'Few kinds, only tolerant ones'],
           ],
-        },
+        }],
         tip: 'Mayflies, stoneflies and caddisflies = clean. Midges and worms = polluted.',
       },
     ],

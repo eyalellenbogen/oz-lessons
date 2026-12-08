@@ -1,6 +1,7 @@
 import { h, rich, svg } from './dom.js';
 import { renderBalancer } from './balancer.js';
 import { renderBohr } from './bohr.js';
+import { renderDiagram } from './diagrams.js';
 import { renderHydro } from './hydro.js';
 import { renderParticles } from './particles.js';
 import { renderPeriodic } from './periodic.js';
@@ -121,6 +122,6 @@ export function renderVisual(visual) {
     case 'energy':
       return energy();
     default:
-      return renderHydro(visual);
+      return renderHydro(visual) ?? renderDiagram(visual);
   }
 }

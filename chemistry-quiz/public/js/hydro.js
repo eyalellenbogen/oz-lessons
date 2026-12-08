@@ -1,25 +1,25 @@
 import { h, svg } from './dom.js';
 
-const INK = '#24212e';
-const W = 560;
+export const INK = '#24212e';
+export const W = 560;
 
 /** Wraps an SVG and its controls in the shared card. */
-function panel(label, svgEl, ...rest) {
+export function panel(label, svgEl, ...rest) {
   svgEl.setAttribute('class', 'hydro-svg');
   svgEl.setAttribute('role', 'img');
   svgEl.setAttribute('aria-label', label);
   return h('div', { class: 'hydro' }, svgEl, ...rest);
 }
 
-function scene(height, ...children) {
+export function scene(height, ...children) {
   return svg('svg', { viewBox: `0 0 ${W} ${height}` }, ...children);
 }
 
-function info() {
+export function info() {
   return h('p', { class: 'hydro-info', 'aria-live': 'polite' });
 }
 
-function chips(items, current, onPick) {
+export function chips(items, current, onPick) {
   const bar = h('div', { class: 'presets' });
   const draw = (index) => {
     bar.replaceChildren(
@@ -32,7 +32,7 @@ function chips(items, current, onPick) {
   return { el: bar, draw };
 }
 
-function arrowDefs(id, color, size = 6) {
+export function arrowDefs(id, color, size = 6) {
   return svg(
     'defs',
     {},
@@ -40,7 +40,7 @@ function arrowDefs(id, color, size = 6) {
   );
 }
 
-const label = (x, y, text, extra = {}) => svg('text', { x, y, class: 'hy-label', ...extra }, text);
+export const label = (x, y, text, extra = {}) => svg('text', { x, y, class: 'hy-label', ...extra }, text);
 
 // ---------- water cycle ----------
 

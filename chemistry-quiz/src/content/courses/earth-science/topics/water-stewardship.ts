@@ -451,14 +451,7 @@ export const waterStewardship: Topic = {
           'Its **three categories** are **blue** (surface and groundwater), **green** (rain stored in soil and used by plants) and **grey** (fresh water needed to dilute pollution).',
           'Most of a footprint is virtual water. Beef, for example, takes far more water than vegetables.',
         ],
-        visual: {
-          type: 'cards',
-          cards: [
-            { title: 'Blue water', text: 'Water taken from rivers, lakes and aquifers.' },
-            { title: 'Green water', text: 'Rainwater stored in soil and used by plants.' },
-            { title: 'Grey water', text: 'Fresh water needed to dilute pollution to safe levels.' },
-          ],
-        },
+        visual: { type: 'footprint' },
         tip: 'Blue = in the rivers and aquifers. Green = in the plants. Grey = needed to dilute pollution.',
       },
       {
@@ -487,14 +480,7 @@ export const waterStewardship: Topic = {
           'The **Clean Water Act** protects **surface waters** (rivers, lakes, coasts) by regulating pollution discharges.',
           'The **Safe Drinking Water Act** sets standards for **tap water** from public water systems. The **EPA** enforces both with the states.',
         ],
-        visual: {
-          type: 'table',
-          headers: ['Law', 'Protects', 'What it does'],
-          rows: [
-            ['Clean Water Act (1972)', 'Rivers, lakes, coastal waters', 'Regulates pollutant discharges; requires permits; goal of fishable, swimmable water'],
-            ['Safe Drinking Water Act (1974)', 'Tap water from public systems', 'Sets limits on contaminants; requires testing and reporting'],
-          ],
-        },
+        visual: { type: 'laws' },
         tip: 'Clean Water = the Clean source (rivers). Safe Drinking = Safe at the tap.',
       },
       {
@@ -524,14 +510,15 @@ export const waterStewardship: Topic = {
           'A strong argument has a **claim**, **evidence** (measured data) and **reasoning** that connects them.',
           'Good health for people and ecosystems requires **monitoring**, **standards**, **treatment** and **stewardship**.',
         ],
-        visual: {
+        visual: { type: 'stewardship' },
+        visuals: [{
           type: 'cards',
           cards: [
             { title: 'Claim', text: 'The farm\'s runoff is polluting Mill Creek.' },
             { title: 'Evidence', text: 'Nitrate rose from 2 to 15 mg/L after the farm opened.' },
             { title: 'Reasoning', text: 'Nitrates feed algae. Decay lowers dissolved oxygen.' },
           ],
-        },
+        }],
         tip: 'Claim says it. Evidence shows it. Reasoning explains why.',
       },
     ],

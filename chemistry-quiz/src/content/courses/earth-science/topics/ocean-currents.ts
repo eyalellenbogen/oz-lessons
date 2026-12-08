@@ -569,14 +569,7 @@ export const oceanCurrents: Topic = {
           '**Hydrothermal vents** release hot, chemical-rich water. **Chemosynthetic bacteria** make food from the chemicals, so a food web exists with no sunlight.',
           'The ocean is a **carbon sink**: it absorbs about a quarter to a third of human [[CO2]]. Extra [[CO2]] makes the ocean more **acidic**.',
         ],
-        visual: {
-          type: 'cards',
-          cards: [
-            { title: 'Marine snow', text: 'Dead plankton and waste sinking. Food for the deep and a way to move carbon downward.' },
-            { title: 'Hydrothermal vent', text: 'Hot water and chemicals from the sea floor. Chemosynthesis feeds tube worms, clams and crabs.' },
-            { title: 'Carbon sink', text: 'The ocean absorbs and stores [[CO2]] from the air.' },
-          ],
-        },
+        visual: { type: 'carbonsink' },
         tip: 'Photosynthesis uses light. Chemosynthesis uses chemicals.',
       },
       {

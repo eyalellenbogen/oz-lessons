@@ -34,7 +34,16 @@ export type Visual =
   | { type: 'conveyor' }
   | { type: 'gases' }
   | { type: 'tempdo' }
-  | { type: 'sources' };
+  | { type: 'sources' }
+  | { type: 'watershare' }
+  | { type: 'watershed' }
+  | { type: 'carbonsink' }
+  | { type: 'sixtests' }
+  | { type: 'turbidity' }
+  | { type: 'bugs' }
+  | { type: 'footprint' }
+  | { type: 'laws' }
+  | { type: 'stewardship' };
 
 export interface Slide {
   title: string;
