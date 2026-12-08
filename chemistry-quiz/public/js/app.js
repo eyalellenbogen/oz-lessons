@@ -1,16 +1,20 @@
 import { api } from './api.js';
 import { formula, h, rich } from './dom.js';
 import { renderVisual } from './visuals.js';
-import { createElement, Atom, FlaskConical, ArrowUpRight, Layers, Grid2X2, Sparkles, BookOpen, Shuffle, ArrowRight, Trophy, Sun, Moon } from 'lucide';
+import { courseIcon, courseImage, topicIcon } from './presentation.js';
+import { courseTopics, loadProgress, recordResults } from './progress.js';
+import { createElement, GraduationCap, FlaskConical, ArrowUpRight, ArrowLeft, BookOpen, Shuffle, ArrowRight, Trophy, Sun, Moon } from 'lucide';
 
 const app = document.getElementById('app');
 const crumb = document.getElementById('crumb');
-const PROGRESS_KEY = 'matterquest.progress.v1';
+const tagline = document.querySelector('.header-label');
+const DEFAULT_TAGLINE = tagline.textContent;
 const COUNT_KEY = 'matterquest.count.v1';
 const THEME_KEY = 'matterquest.theme.v1';
 
 const icon = (definition) => createElement(definition, { class: 'ui-icon', 'aria-hidden': 'true', focusable: 'false' });
-const topicIcons = { matter: Layers, atoms: Atom, periodic: Grid2X2, changes: Sparkles, equations: FlaskConical };
+/** localStorage accessed lazily so blocked storage only fails inside the guarded progress helpers. */
+const storage = { getItem: (key) => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) };
 
 /** Bumped on every navigation so late async results from a previous screen are ignored. */
 let navigation = 0;
@@ -70,6 +74,10 @@ function setCrumb(text) {
   crumb.textContent = text;
 }
 
+function setTagline(text) {
+  tagline.textContent = text ?? DEFAULT_TAGLINE;
+}
+
 function equationText(eq, coefficients) {
   const term = (f, i) => `${coefficients[i] === 1 ? '' : `${coefficients[i]} `}[[${f}]]`;
   const left = eq.reactants.map((f, i) => term(f, i));
@@ -84,28 +92,77 @@ function showError(message) {
       { class: 'panel' },
       h('h1', {}, 'Something went wrong'),
       h('p', {}, message),
-      h('button', { type: 'button', class: 'btn primary', onClick: showHome }, 'Back to start'),
+      h('button', { type: 'button', class: 'btn primary', onClick: showCourses }, 'Back to start'),
     ),
   );
 }
 
-// ---------- home ----------
+// ---------- course picker ----------
 
-async function showHome() {
+async function showCourses() {
   const mine = ++navigation;
   setCrumb('');
+  setTagline();
+  show(h('p', { class: 'muted center' }, 'Loading...'));
+
+  let courses;
+  let topicsByCourse;
+  try {
+    courses = await api.courses();
+    topicsByCourse = await Promise.all(courses.map((course) => api.topics(course.id)));
+  } catch {
+    if (mine === navigation) showError('Could not load the courses. Please reload the page.');
+    return;
+  }
+  if (mine !== navigation) return;
+
+  const progress = loadProgress(storage);
+
+  show(
+    h(
+      'section',
+      { class: 'dashboard-heading' },
+      h('div', {},
+        h('p', { class: 'eyebrow' }, 'Study Quest'),
+        h('h1', {}, 'Choose a course'),
+        h('p', { class: 'dashboard-subtitle' }, 'Pick what you are studying for.'),
+      ),
+    ),
+    courses.length === 0
+      ? h('p', { class: 'muted', role: 'status' }, 'No courses are available yet.')
+      : h('div', { class: 'course-grid' }, ...courses.map((course, i) => {
+        const saved = courseTopics(progress, course.id);
+        const mastered = topicsByCourse[i].filter((topic) => (saved[topic.id]?.best ?? 0) >= 80).length;
+        return h('button', { type: 'button', class: 'course-card', onClick: () => showCourse(course) },
+          h('span', { class: 'course-symbol' }, icon(courseIcon(course.id))),
+          h('span', { class: 'eyebrow' }, course.eyebrow),
+          h('h2', {}, course.title),
+          h('p', {}, course.summary),
+          h('span', { class: 'topic-meta' }, h('span', {}, `${course.topicCount} topics`), h('span', {}, `${course.questionCount} questions`)),
+          h('span', { class: 'course-progress' }, `${mastered} / ${course.topicCount} topics mastered`),
+        );
+      })),
+  );
+}
+
+// ---------- course dashboard ----------
+
+async function showCourse(course) {
+  const mine = ++navigation;
+  setCrumb('');
+  setTagline(course.tagline);
   show(h('p', { class: 'muted center' }, 'Loading...'));
 
   let topics;
   try {
-    topics = await api.topics();
+    topics = await api.topics(course.id);
   } catch {
     if (mine === navigation) showError('Could not load the topics. Please reload the page.');
     return;
   }
   if (mine !== navigation) return;
 
-  const progress = store.read(PROGRESS_KEY, {});
+  const progress = courseTopics(loadProgress(storage), course.id);
   let count = store.read(COUNT_KEY, 10);
 
   const countSelect = h(
@@ -121,20 +178,23 @@ async function showHome() {
   );
 
   const allIds = topics.map((t) => t.id);
-  const learnThenQuiz = (ids) => lessonFlow(ids, topics, () => startQuiz(ids, topics, count));
-  const quizOnly = (ids) => startQuiz(ids, topics, count);
+  const learnThenQuiz = (ids) => lessonFlow(course, ids, topics, () => startQuiz(course, ids, topics, count));
+  const quizOnly = (ids) => startQuiz(course, ids, topics, count);
   const scores = topics.map((topic) => progress[topic.id]?.best).filter((score) => score != null);
   const mastered = scores.filter((score) => score >= 80).length;
   const totalQuestions = topics.reduce((total, topic) => total + topic.questionCount, 0);
+
+  const image = courseImage(course.id);
 
   show(
     h(
       'section',
       { class: 'dashboard-heading' },
       h('div', {},
-        h('p', { class: 'eyebrow' }, 'Grade 8 / Chemistry'),
-        h('h1', {}, 'Your chemistry lab'),
-        h('p', { class: 'dashboard-subtitle' }, 'Small discoveries. Real progress.'),
+        h('button', { type: 'button', class: 'back-link', onClick: showCourses }, icon(ArrowLeft), 'All courses'),
+        h('p', { class: 'eyebrow' }, course.eyebrow),
+        h('h1', {}, course.heading),
+        h('p', { class: 'dashboard-subtitle' }, course.subtitle),
       ),
       h('label', { class: 'count-pick', for: 'count' }, 'Questions per quiz', countSelect),
     ),
@@ -150,7 +210,7 @@ async function showHome() {
         h('div', { class: 'topics' }, ...topics.map((topic, index) => {
           const best = progress[topic.id]?.best;
           return h('article', { class: `topic-row topic-${topic.id}` },
-            h('div', { class: 'topic-symbol' }, icon(topicIcons[topic.id])),
+            h('div', { class: 'topic-symbol' }, icon(topicIcon(course.id, topic.id))),
             h('div', { class: 'topic-info' },
               h('span', { class: 'topic-code' }, `0${index + 1} / ${topic.code}`),
               h('h3', {}, topic.title),
@@ -169,12 +229,12 @@ async function showHome() {
         })),
       ),
       h('aside', { class: 'practice-lab', 'aria-labelledby': 'practice-title' },
-        h('div', { class: 'lab-image' },
-          h('img', { src: new URL('../images/chemistry-lab.jpg', import.meta.url).href, alt: 'A pipette transferring purple solution into a laboratory sample tray', width: 800, height: 600 }),
-          h('span', { class: 'image-label' }, icon(FlaskConical), 'The practice lab'),
+        image && h('div', { class: 'lab-image' },
+          h('img', { src: image.src, alt: image.alt, width: 800, height: 600 }),
+          h('span', { class: 'image-label' }, icon(FlaskConical), image.label),
         ),
         h('div', { class: 'practice-content' },
-          h('p', { class: 'eyebrow' }, 'All five topics'),
+          h('p', { class: 'eyebrow' }, `All ${topics.length} topics`),
           h('h2', { id: 'practice-title' }, 'A little bit of everything.'),
           h('div', { class: 'practice-tags' }, h('span', {}, 'Mixed practice'), h('span', {}, `${totalQuestions} questions`)),
           h('button', { type: 'button', class: 'btn primary', onClick: () => quizOnly(allIds) }, icon(Shuffle), 'Start mixed quiz', icon(ArrowRight)),
@@ -186,19 +246,19 @@ async function showHome() {
         ),
       ),
     ),
-    h('footer', { class: 'dashboard-footer' }, h('span', {}, 'Stay curious.'), h('span', {}, 'Matter Quest / Grade 8 Science')),
+    h('footer', { class: 'dashboard-footer' }, h('span', {}, 'Stay curious.'), h('span', {}, course.footer)),
   );
 }
 
 // ---------- lessons ----------
 
-async function lessonFlow(topicIds, topics, onDone) {
+async function lessonFlow(course, topicIds, topics, onDone) {
   const mine = ++navigation;
   show(h('p', { class: 'muted center' }, 'Loading lesson...'));
 
   let lessons;
   try {
-    lessons = await Promise.all(topicIds.map((id) => api.lesson(id)));
+    lessons = await Promise.all(topicIds.map((id) => api.lesson(course.id, id)));
   } catch {
     if (mine === navigation) showError('Could not load the lesson.');
     return;
@@ -275,20 +335,20 @@ async function lessonFlow(topicIds, topics, onDone) {
 
 // ---------- quiz ----------
 
-async function startQuiz(topicIds, topics, count) {
+async function startQuiz(course, topicIds, topics, count) {
   const mine = ++navigation;
   show(h('p', { class: 'muted center' }, 'Building your quiz...'));
 
   let questions;
   try {
-    questions = await api.quiz(topicIds.length === topics.length ? [] : topicIds, count);
+    questions = await api.quiz(course.id, topicIds.length === topics.length ? [] : topicIds, count);
   } catch {
     if (mine === navigation) showError('Could not load the quiz.');
     return;
   }
   if (mine !== navigation) return;
 
-  runQuiz(questions, { topicIds, topics, count, saveProgress: true });
+  runQuiz(questions, { course, topicIds, topics, count, saveProgress: true });
 }
 
 /** Returns a controller for the answer inputs of one question. */
@@ -413,7 +473,7 @@ function runQuiz(questions, ctx) {
       if (answer === null) return;
       checkBtn.disabled = true;
       try {
-        const response = await api.check(q.id, answer);
+        const response = await api.check(ctx.course.id, q.id, answer);
         if (mine !== navigation) return;
         results.push({ q, response });
         input.reveal(response);
@@ -468,7 +528,7 @@ function runQuiz(questions, ctx) {
     const pct = Math.round((correct / results.length) * 100);
     const missed = results.filter((r) => !r.response.correct);
 
-    if (ctx.saveProgress) saveProgress(results);
+    if (ctx.saveProgress) saveProgress(ctx.course.id, results);
 
     const verdict =
       pct >= 90 ? 'Outstanding!' : pct >= 70 ? 'Nice work!' : pct >= 50 ? 'Getting there.' : 'Keep practicing, you will get it.';
@@ -509,13 +569,13 @@ function runQuiz(questions, ctx) {
               },
               `Retry the ${missed.length} I missed`,
             ),
-          h('button', { type: 'button', class: missed.length ? 'btn' : 'btn primary', onClick: () => startQuiz(ctx.topicIds, ctx.topics, ctx.count) }, 'New quiz'),
+          h('button', { type: 'button', class: missed.length ? 'btn' : 'btn primary', onClick: () => startQuiz(ctx.course, ctx.topicIds, ctx.topics, ctx.count) }, 'New quiz'),
           h(
             'button',
-            { type: 'button', class: 'btn', onClick: () => lessonFlow(ctx.topicIds, ctx.topics, () => startQuiz(ctx.topicIds, ctx.topics, ctx.count)) },
+            { type: 'button', class: 'btn', onClick: () => lessonFlow(ctx.course, ctx.topicIds, ctx.topics, () => startQuiz(ctx.course, ctx.topicIds, ctx.topics, ctx.count)) },
             'Review the lesson',
           ),
-          h('button', { type: 'button', class: 'btn ghost', onClick: showHome }, 'Home'),
+          h('button', { type: 'button', class: 'btn ghost', onClick: () => showCourse(ctx.course) }, 'Course home'),
         ),
         missed.length > 0 &&
           h(
@@ -539,23 +599,16 @@ function runQuiz(questions, ctx) {
   draw();
 }
 
-function saveProgress(results) {
-  const stats = new Map();
+function saveProgress(courseId, results) {
+  const stats = {};
   for (const { q, response } of results) {
-    const row = stats.get(q.topic) ?? { right: 0, total: 0 };
+    const row = (stats[q.topic] ??= { right: 0, total: 0 });
     row.total++;
     if (response.correct) row.right++;
-    stats.set(q.topic, row);
   }
-  const progress = store.read(PROGRESS_KEY, {});
-  for (const [id, { right, total }] of stats) {
-    if (total < 3) continue;
-    const pct = Math.round((right / total) * 100);
-    progress[id] = { best: Math.max(progress[id]?.best ?? 0, pct), last: pct };
-  }
-  store.write(PROGRESS_KEY, progress);
+  recordResults(storage, courseId, stats);
 }
 
-document.getElementById('home-btn').replaceChildren(icon(Atom), h('span', {}, 'Matter Quest'));
-document.getElementById('home-btn').addEventListener('click', showHome);
-showHome();
+document.getElementById('home-btn').replaceChildren(icon(GraduationCap), h('span', {}, 'Study Quest'));
+document.getElementById('home-btn').addEventListener('click', showCourses);
+showCourses();

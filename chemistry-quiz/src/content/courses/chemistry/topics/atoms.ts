@@ -1,5 +1,5 @@
-import { QuestionBuilder } from '../builder';
-import { Topic } from '../types';
+import { QuestionBuilder } from '../../../builder';
+import { Topic } from '../../../types';
 
 const q = new QuestionBuilder('atoms');
 const CHARGES = ['Positively charged', 'Negatively charged', 'Neutral'];

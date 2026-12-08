@@ -1,9 +1,10 @@
 import { shuffle } from '../common/shuffle';
 import { ContentService } from '../content/content.service';
-import { PublicQuestion, Question, TopicId, toPublic } from '../content/types';
+import { CourseId, PublicQuestion, Question, TopicId, toPublic } from '../content/types';
 import { EquationAnalysis, EquationsService } from '../equations/equations.service';
 
 export interface CheckAnswer {
+  courseId: CourseId;
   questionId: string;
   answer: unknown;
 }
@@ -25,18 +26,18 @@ export class QuizService {
   ) {}
 
   /** Draws questions evenly across the chosen topics, then shuffles them. */
-  buildQuiz(topicsParam: string | undefined, count = 10): PublicQuestion[] {
+  buildQuiz(courseId: CourseId, topicsParam: string | undefined, count = 10): PublicQuestion[] {
     if (!Number.isInteger(count) || count < 1 || count > 60) {
       throw new Error('Question count must be an integer from 1 to 60.');
     }
-    if (topicsParam !== undefined && !/^[a-z]+(,[a-z]+)*$/.test(topicsParam)) {
+    if (topicsParam !== undefined && !/^[a-z0-9-]+(,[a-z0-9-]+)*$/.test(topicsParam)) {
       throw new Error('Topics must be comma-separated topic ids.');
     }
-    const requested = topicsParam ? [...new Set(topicsParam.split(','))] : this.content.allTopicIds();
-    const unknown = requested.find((id) => !this.content.hasTopic(id));
+    const requested = topicsParam ? [...new Set(topicsParam.split(','))] : this.content.allTopicIds(courseId);
+    const unknown = requested.find((id) => !this.content.hasTopic(courseId, id));
     if (unknown) throw new Error(`Unknown topic: ${unknown}`);
 
-    const pools = this.content.getQuestionsFor(requested as TopicId[]).map((questions) => {
+    const pools = this.content.getQuestionsFor(courseId, requested as TopicId[]).map((questions) => {
       const topic = questions[0]?.topic;
       const seen = topic ? this.seenByTopic.get(topic) ?? new Set<string>() : new Set<string>();
       if (topic) this.seenByTopic.set(topic, seen);
@@ -63,7 +64,7 @@ export class QuizService {
   }
 
   check(dto: CheckAnswer): CheckResult {
-    const q = this.content.getQuestion(dto.questionId);
+    const q = this.content.getQuestion(dto.courseId, dto.questionId);
     if (!q) throw new Error(`Unknown question: ${dto.questionId}`);
     const bad = () => new Error('Answer does not match the question type.');
 

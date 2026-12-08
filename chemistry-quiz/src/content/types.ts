@@ -1,4 +1,6 @@
-export type TopicId = 'matter' | 'atoms' | 'periodic' | 'changes' | 'equations';
+/** Course ids are URL-safe slugs; topic and question ids are unique across all courses. */
+export type CourseId = string;
+export type TopicId = string;
 
 /** Each molecule is a string of atom letters: 'b' = black atom, 'w' = white atom. */
 export interface ParticleSpec {
@@ -77,6 +79,24 @@ export interface Topic {
   meta: TopicMeta;
   lesson: Lesson;
   questions: Question[];
+}
+
+export interface CourseMeta {
+  id: CourseId;
+  title: string;
+  /** Small label above the heading, e.g. "Grade 8 / Chemistry". */
+  eyebrow: string;
+  /** Main heading of the course dashboard. */
+  heading: string;
+  subtitle: string;
+  summary: string;
+  tagline: string;
+  footer: string;
+}
+
+export interface Course {
+  meta: CourseMeta;
+  topics: Topic[];
 }
 
 export function toPublic(q: Question): PublicQuestion {

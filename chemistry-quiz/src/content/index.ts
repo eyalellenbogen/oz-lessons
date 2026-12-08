@@ -1,9 +1,9 @@
-import { matter } from './topics/matter';
-import { atoms } from './topics/atoms';
-import { periodic } from './topics/periodic';
-import { changes } from './topics/changes';
-import { equations } from './topics/equations';
-import { Topic } from './types';
+import { chemistry } from './courses/chemistry';
+import { Course } from './types';
 
-/** Order here is the order shown in the app. */
-export const TOPICS: Topic[] = [matter, atoms, periodic, changes, equations];
+/**
+ * To add a course: create `courses/<id>/` with one file per topic (see the chemistry course),
+ * export a `Course` from its index.ts and list it here. Course, topic and question ids must be
+ * unique across all courses. Order here is the order shown in the picker.
+ */
+export const COURSES: Course[] = [chemistry];

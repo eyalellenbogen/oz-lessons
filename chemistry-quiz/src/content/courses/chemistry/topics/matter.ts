@@ -1,5 +1,5 @@
-import { QuestionBuilder } from '../builder';
-import { ParticleSpec, Topic } from '../types';
+import { QuestionBuilder } from '../../../builder';
+import { ParticleSpec, Topic } from '../../../types';
 
 const P = (...parts: [string, number][]): ParticleSpec => ({
   molecules: parts.map(([atoms, count]) => ({ atoms, count })),
